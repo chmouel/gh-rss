@@ -3,6 +3,8 @@
 Handles RSS item building, HTML formatting, emoji conversion, and feed organization.
 """
 import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
 from datetime import datetime, timezone
 
 import PyRSS2Gen
@@ -628,6 +630,44 @@ def get_feed_filename_for_type(type_key: str) -> str:
         "stars": "stars.xml",
     }
     return type_filename_map.get(type_key, "other.xml")
+
+
+def generate_opml(
+    feed_entries: list[tuple[str, str]],
+    output_path: Path,
+    base_url: str | None = None,
+) -> None:
+    """Generate OPML 2.0 file listing RSS feeds.
+
+    feed_entries: list of (title, filename) for each feed.
+    output_path: path to write the OPML file.
+    base_url: optional base URL for absolute xmlUrl; if None, use relative filename.
+    """
+    opml = ET.Element("opml", version="2.0")
+    head = ET.SubElement(opml, "head")
+    ET.SubElement(head, "title").text = "GitHub Activity Feeds"
+    body = ET.SubElement(opml, "body")
+    for title, filename in feed_entries:
+        xml_url = (
+            f"{base_url.rstrip('/')}/{filename}" if base_url else filename
+        )
+        outline = ET.SubElement(
+            body,
+            "outline",
+            type="rss",
+            text=title,
+            xmlUrl=xml_url,
+        )
+    tree = ET.ElementTree(opml)
+    ET.indent(tree, space="  ")
+    with open(output_path, "wb") as f:
+        tree.write(
+            f,
+            encoding="utf-8",
+            xml_declaration=True,
+            default_namespace="",
+            method="xml",
+        )
 
 
 def get_default_icon_for_types(types: list[str]) -> str:

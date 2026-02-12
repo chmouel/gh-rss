@@ -35,6 +35,7 @@ from rss import (
     organize_items_by_custom_feeds,
     parse_custom_feeds,
     generate_rss_feed,
+    generate_opml,
     get_feed_filename_for_type,
 )
 
@@ -155,6 +156,8 @@ def main() -> int:
         rss_items = [item for _, item in human_items]
 
         # 8. Organize and write feeds based on organization mode
+        opml_entries = None
+        output_dir = None
         if args.feed_organization == "custom":
             # Create feeds based on custom configuration
             custom_feeds = parse_custom_feeds(args.custom_feeds_config)
@@ -169,6 +172,7 @@ def main() -> int:
             output_dir.mkdir(parents=True, exist_ok=True)
 
             organized = organize_items_by_custom_feeds(human_items, custom_feeds)
+            opml_entries = []
 
             total_items = 0
             for feed_name, items_tuple_list in organized.items():
@@ -188,6 +192,7 @@ def main() -> int:
                 image = custom_feeds[feed_name].get("image")
 
                 generate_rss_feed(title, rss_feed_items, str(output_file), image)
+                opml_entries.append((title, filename))
                 log_message(
                     f"wrote {len(rss_feed_items)} items to custom feed '{feed_name}' -> {output_file}",
                     args.verbose,
@@ -203,6 +208,7 @@ def main() -> int:
             output_dir.mkdir(parents=True, exist_ok=True)
 
             organized = organize_items_by_type(human_items, selected_types)
+            opml_entries = []
 
             total_items = 0
             for type_key, items_tuple_list in organized.items():
@@ -220,6 +226,7 @@ def main() -> int:
                 title = f"GitHub {type_key.replace('-', ' ').title()} Activity"
 
                 generate_rss_feed(title, rss_feed_items, str(output_file))
+                opml_entries.append((title, filename))
                 log_message(
                     f"wrote {len(rss_feed_items)} {type_key} items to {output_file}",
                     args.verbose,
@@ -244,11 +251,19 @@ def main() -> int:
                 generate_rss_feed(
                     "GitHub Bot Activity", bot_rss_items, str(bot_output)
                 )
+                if opml_entries is not None:
+                    opml_entries.append(("GitHub Bot Activity", "bots.xml"))
             else:
                 generate_rss_feed("GitHub Bot Activity", bot_rss_items, "bots.xml")
             log_message(
                 f"wrote {len(bot_rss_items)} bot items to bots.xml", args.verbose
             )
+
+        # 10. Write dynamic OPML when multiple feeds were generated
+        if opml_entries is not None and output_dir is not None:
+            opml_path = output_dir / "feeds.opml"
+            generate_opml(opml_entries, opml_path)
+            log_message(f"wrote OPML to {opml_path}", args.verbose)
 
         return 0
     finally:
