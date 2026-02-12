@@ -157,3 +157,7 @@ custom-feeds:
 #     image: "📦"  # Optional: defaults to 📦 when not specified
 #
 ```
+
+## License
+
+[Apache License 2.0](./LICENSE)
