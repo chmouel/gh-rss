@@ -2,6 +2,7 @@
 
 Handles argument parsing, configuration file loading, and type validation.
 """
+
 import argparse
 import sys
 from pathlib import Path
@@ -145,6 +146,9 @@ def parse_args() -> argparse.Namespace:
 
         if not args.state_file and "state-file" in config:
             args.state_file = str(Path(config["state-file"]).expanduser())
+
+        if "html_url" in config:
+            args.html_url = config["html_url"]
 
         if "types" in config and args.types == parse_types(
             "stars,issues,prs,pushes,releases,issue-comments,pr-reviews,"

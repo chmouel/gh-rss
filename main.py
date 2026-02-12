@@ -176,27 +176,28 @@ def main() -> int:
 
             total_items = 0
             for feed_name, items_tuple_list in organized.items():
-                if not items_tuple_list:
-                    log_message(f"custom feed '{feed_name}': no items", args.verbose)
-                    continue
-
-                # Sort items for this feed
-                items_tuple_list.sort(key=lambda item: item[0], reverse=True)
-                rss_feed_items = [item for _, item in items_tuple_list]
-                total_items += len(rss_feed_items)
-
-                # Use custom feed name as filename
                 filename = f"{feed_name}.xml"
                 output_file = output_dir / filename
                 title = custom_feeds[feed_name]["title"]
                 image = custom_feeds[feed_name].get("image")
 
-                generate_rss_feed(title, rss_feed_items, str(output_file), image)
-                opml_entries.append((title, filename))
-                log_message(
-                    f"wrote {len(rss_feed_items)} items to custom feed '{feed_name}' -> {output_file}",
-                    args.verbose,
-                )
+                if not items_tuple_list:
+                    log_message(f"custom feed '{feed_name}': no items", args.verbose)
+                else:
+                    # Sort items for this feed
+                    items_tuple_list.sort(key=lambda item: item[0], reverse=True)
+                    rss_feed_items = [item for _, item in items_tuple_list]
+                    total_items += len(rss_feed_items)
+
+                    generate_rss_feed(title, rss_feed_items, str(output_file), image)
+                    log_message(
+                        f"wrote {len(rss_feed_items)} items to custom feed '{feed_name}' -> {output_file}",
+                        args.verbose,
+                    )
+
+                # Always include in OPML if the feed file exists on disk
+                if output_file.exists():
+                    opml_entries.append((title, f"{args.html_url}/{filename}"))
 
             log_message(
                 f"total: {total_items} items written to {output_dir}", args.verbose
@@ -212,25 +213,25 @@ def main() -> int:
 
             total_items = 0
             for type_key, items_tuple_list in organized.items():
-                if not items_tuple_list:
-                    continue
-
-                # Sort items for this type
-                items_tuple_list.sort(key=lambda item: item[0], reverse=True)
-                rss_feed_items = [item for _, item in items_tuple_list]
-                total_items += len(rss_feed_items)
-
-                # Get filename for this type
                 filename = get_feed_filename_for_type(type_key)
                 output_file = output_dir / filename
                 title = f"GitHub {type_key.replace('-', ' ').title()} Activity"
 
-                generate_rss_feed(title, rss_feed_items, str(output_file))
-                opml_entries.append((title, filename))
-                log_message(
-                    f"wrote {len(rss_feed_items)} {type_key} items to {output_file}",
-                    args.verbose,
-                )
+                if items_tuple_list:
+                    # Sort items for this type
+                    items_tuple_list.sort(key=lambda item: item[0], reverse=True)
+                    rss_feed_items = [item for _, item in items_tuple_list]
+                    total_items += len(rss_feed_items)
+
+                    generate_rss_feed(title, rss_feed_items, str(output_file))
+                    log_message(
+                        f"wrote {len(rss_feed_items)} {type_key} items to {output_file}",
+                        args.verbose,
+                    )
+
+                # Always include in OPML if the feed file exists on disk
+                if output_file.exists():
+                    opml_entries.append((title, filename))
 
             log_message(
                 f"total: {total_items} items written to {output_dir}", args.verbose
@@ -248,16 +249,20 @@ def main() -> int:
                 output_dir = Path(args.output_dir) if args.output_dir else Path(".")
                 output_dir.mkdir(parents=True, exist_ok=True)
                 bot_output = output_dir / "bots.xml"
-                generate_rss_feed(
-                    "GitHub Bot Activity", bot_rss_items, str(bot_output)
-                )
-                if opml_entries is not None:
-                    opml_entries.append(("GitHub Bot Activity", "bots.xml"))
+                generate_rss_feed("GitHub Bot Activity", bot_rss_items, str(bot_output))
             else:
                 generate_rss_feed("GitHub Bot Activity", bot_rss_items, "bots.xml")
             log_message(
                 f"wrote {len(bot_rss_items)} bot items to bots.xml", args.verbose
             )
+
+        # Include bots.xml in OPML if the file exists on disk
+        if opml_entries is not None and output_dir is not None:
+            bot_file = output_dir / "bots.xml"
+            if bot_file.exists():
+                opml_entries.append(
+                    ("GitHub Bot Activity", f"{args.html_url}/bots.xml")
+                )
 
         # 10. Write dynamic OPML when multiple feeds were generated
         if opml_entries is not None and output_dir is not None:
