@@ -20,7 +20,16 @@ API_BASE = "https://api.github.com"
 def is_bot_event(event: dict) -> bool:
     """Check if an event was created by a bot account."""
     login = event.get("actor", {}).get("login", "")
-    return login.endswith("[bot]")
+    if login.endswith("[bot]"):
+        return True
+    payload = event.get("payload", {})
+    for key in ("comment", "pull_request", "review", "issue"):
+        obj = payload.get(key)
+        if isinstance(obj, dict):
+            user = obj.get("user")
+            if isinstance(user, dict) and user.get("type") == "Bot":
+                return True
+    return False
 
 
 def parse_timestamp(value: str) -> datetime:
